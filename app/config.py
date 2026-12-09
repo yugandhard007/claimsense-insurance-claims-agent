@@ -42,6 +42,8 @@ UPLOADS_DIR = DATA_DIR / "uploads"                # claims submitted through the
 POLICY_WORDING_PATH = DATA_DIR / "policy_wording.md"
 POLICY_INDEX_PATH = DATA_DIR / "policy_index.json"  # cached embeddings of policy clauses
 EVAL_LABELS_PATH = DATA_DIR / "eval_labels.csv"
+HARD_CLAIMS_DIR = DATA_DIR / "hard_claims"         # 41 edge-case claims (scripts/generate_hard_set.py)
+HARD_EVAL_LABELS_PATH = DATA_DIR / "hard_eval_labels.csv"
 
 # ---------------------------------------------------------------------------
 # Business rules (the "risk appetite" of the insurer)

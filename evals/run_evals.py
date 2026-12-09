@@ -1,6 +1,6 @@
 """
 ClaimSense — Agentic Motor Insurance Claims Processor
-Author : Shivank Agrawal
+Author : Shivank Agrawal (original); --set hard / --limit by Yugandhar Dhande
 File   : evals/run_evals.py
 Purpose: Measure the agent on the 20 labelled sample claims. This is what turns a demo into an
          engineering project: every prompt / model change is judged by these numbers, not by vibes.
@@ -16,16 +16,19 @@ Metrics
   cost and latency        : rupees and seconds per claim
 
 Usage (from the project root, needs OPENAI_API_KEY):
-    python -m evals.run_evals
+    python -m evals.run_evals                 # 20 sample claims
+    python -m evals.run_evals --set hard      # 41 edge-case claims (run scripts.generate_hard_set first)
+    python -m evals.run_evals --set hard --limit 5
 """
 
+import argparse
 import csv
 import time
 from datetime import datetime
 from pathlib import Path
 
 from app import config, db
-from app.service import process_claim, sample_claim_dir
+from app.service import process_claim
 
 
 def pct(numerator: int, denominator: int) -> str:
@@ -33,15 +36,22 @@ def pct(numerator: int, denominator: int) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--set", choices=["sample", "hard"], default="sample")
+    parser.add_argument("--limit", type=int, default=None, help="only the first N claims (cheap smoke run)")
+    args = parser.parse_args()
+
     db.init_db()
-    with open(config.EVAL_LABELS_PATH) as fh:
-        labels = list(csv.DictReader(fh))
+    labels_path, claims_dir = ((config.EVAL_LABELS_PATH, config.SAMPLE_CLAIMS_DIR) if args.set == "sample"
+                               else (config.HARD_EVAL_LABELS_PATH, config.HARD_CLAIMS_DIR))
+    with open(labels_path) as fh:
+        labels = list(csv.DictReader(fh))[: args.limit]
 
     rows = []
     print(f"{'claim':<9} {'expected route':<18} {'got route':<21} {'rec':<8} {'payable exp/got':<16} {'fraud':>5} {'Rs.':>5} {'sec':>5}")
     for label in labels:
         start = time.time()
-        claim = process_claim(label["claim_id"], sample_claim_dir(label["claim_id"]))
+        claim = process_claim(label["claim_id"], claims_dir / label["claim_id"])
         seconds = time.time() - start
 
         expected_payable = float(label["expected_payable"]) if label["expected_payable"] else None
@@ -84,7 +94,7 @@ def main() -> None:
     print(f"Avg latency per claim    : {sum(r['seconds'] for r in rows) / n:.1f} s")
     print(f"Failed claims            : {sum(bool(r['error']) for r in rows)}")
 
-    out = Path(__file__).parent / f"results_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    out = Path(__file__).parent / f"results_{args.set}_{datetime.now():%Y%m%d_%H%M%S}.csv"
     with open(out, "w", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
         writer.writeheader()
