@@ -30,7 +30,8 @@ DOCUMENTS = {
     # file name        -> (schema,        extra instructions)
     "claim_form.pdf": (ClaimForm, "This is a claim form filled by the policyholder. "
                                   "garage_id is the code before the dash (e.g. G07). "
-                                  "witness_available is true if the witness line starts with Yes."),
+                                  "witness_available is true if the witness line starts with Yes. "
+                                  "loss_cause and third_party_injury come from the accident description."),
     "survey_report.pdf": (SurveyReport, "This is an independent surveyor's inspection report. "
                                         "Map the Category column: Metal->metal, Plastic/Rubber->plastic_rubber, "
                                         "Fibre glass->fibre_glass, Glass->glass, Labour->labour. "

@@ -26,8 +26,9 @@ def describe(node: str, update: dict) -> str:
         form = update["extracted"]["claim_form"]
         return f"read {len(docs)} documents {docs} | policy {form['policy_number']} | accident {form['loss_date']}"
     if node == "policy_check":
-        issues = update["policy_issues"]
-        return "policy OK" if not issues else "ISSUES: " + "; ".join(i["code"] for i in issues)
+        issues, flags = update["policy_issues"], update.get("review_flags", [])
+        text = "policy OK" if not issues else "ISSUES: " + "; ".join(i["code"] for i in issues)
+        return text + (" | REVIEW: " + "; ".join(f["code"] for f in flags) if flags else "")
     if node == "coverage_check":
         c = update["coverage"]
         clauses = [x["id"] for x in update["retrieved_clauses"]]
@@ -35,6 +36,8 @@ def describe(node: str, update: dict) -> str:
                 f"| retrieved {clauses}")
     if node == "assess_amount":
         a = update["assessment"]
+        if a is None:
+            return "amount not assessed (unreadable accident date)"
         return (f"gross Rs.{a['gross_assessed']:,.0f} - depreciation Rs.{a['total_depreciation']:,.0f} "
                 f"- deductible Rs.{a['deductible']:,} = payable Rs.{a['payable']:,}"
                 + (" | TOTAL LOSS" if a["total_loss"] else ""))
@@ -106,7 +109,8 @@ def save_upload(files: dict[str, bytes]) -> tuple[str, Path]:
 
 
 def sample_claim_dir(claim_id: str) -> Path:
-    folder = config.SAMPLE_CLAIMS_DIR / claim_id
-    if not folder.exists():
-        raise ValueError(f"No sample claim {claim_id}")
-    return folder
+    """Sample claims (CLM-10xx) or hard eval claims (CLM-20xx)."""
+    for base in (config.SAMPLE_CLAIMS_DIR, config.HARD_CLAIMS_DIR):
+        if (base / claim_id).exists():
+            return base / claim_id
+    raise ValueError(f"No sample or hard-set claim {claim_id}")

@@ -33,6 +33,9 @@ class ClaimForm(BaseModel):
     vehicle_use_at_time: str = Field(description="What the car was being used for at the time, in the claimant's words")
     accident_description: str
     damaged_areas: list[str] = Field(description="Parts of the car the claimant says were damaged")
+    loss_cause: Literal["collision", "theft", "malicious_damage", "fire", "natural_calamity", "mechanical", "other"] = Field(
+        description="Main cause of the loss as described by the claimant")
+    third_party_injury: bool = Field(description="True if the claimant says any other person was injured")
     fir_filed: bool
     witness_available: bool
     garage_id: str = Field(description="Garage code, e.g. G03")

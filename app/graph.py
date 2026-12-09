@@ -1,6 +1,6 @@
 """
 ClaimSense — Agentic Motor Insurance Claims Processor
-Author : Shivank Agrawal
+Author : Shivank Agrawal (original); review flags and EXC-4 guard wiring by Yugandhar Dhande
 File   : app/graph.py
 Purpose: The agent itself — a LangGraph state machine that moves one claim through these steps:
 
@@ -43,7 +43,8 @@ class ClaimState(TypedDict, total=False):
     docs_dir: str
     extracted: dict                 # {"claim_form": {...}, "survey": {...}, "fir": {...} | None}
     policy: dict | None             # row from the policies table
-    policy_issues: list[dict]       # hard failures (expired policy, TP-only, expired licence...)
+    policy_issues: list[dict]       # hard failures (expired policy, TP-only, expired licence, EXC-4 reading...)
+    review_flags: list[dict]        # not grounds to reject, but a human must look (COND-1, COND-4, bad data)
     coverage: dict | None           # LLM coverage decision with clause citations
     retrieved_clauses: list[dict]   # what the retriever showed the LLM (for the audit trail)
     assessment: dict | None         # depreciation / deductible / payable breakdown
@@ -65,6 +66,7 @@ def snapshot(state: dict) -> str:
         "extracted": state.get("extracted"),
         "policy": state.get("policy"),
         "policy_issues": state.get("policy_issues", []),
+        "review_flags": state.get("review_flags", []),
         "coverage": state.get("coverage"),
         "retrieved_clauses": [{"id": c["id"], "title": c["title"], "score": c["score"]}
                               for c in state.get("retrieved_clauses", [])],
@@ -92,12 +94,13 @@ def intake(state: ClaimState) -> dict:
 
 def policy_check(state: ClaimState) -> dict:
     """Python: is there a valid policy for this car, on this date, with own-damage cover and a licensed driver?"""
-    form = state["extracted"]["claim_form"]
+    form, fir = state["extracted"]["claim_form"], state["extracted"]["fir"]
     policy = db.get_policy(form["policy_number"])
-    issues = rules.check_policy(policy, form)
+    issues = rules.check_policy(policy, form, fir)
+    flags = rules.review_flags(form, fir)
     db.save_claim(state["claim_id"], policy_number=form["policy_number"])
-    db.add_audit(state["claim_id"], "policy_check", "agent", {"issues": issues})
-    return {"policy": policy, "policy_issues": issues}
+    db.add_audit(state["claim_id"], "policy_check", "agent", {"issues": issues, "review_flags": flags})
+    return {"policy": policy, "policy_issues": issues, "review_flags": flags}
 
 
 def coverage_check(state: ClaimState) -> dict:
@@ -113,7 +116,7 @@ def assess_amount(state: ClaimState) -> dict:
     assessment = rules.assess_amount(state["extracted"]["survey"]["items"], state["policy"],
                                      state["extracted"]["claim_form"]["loss_date"])
     db.add_audit(state["claim_id"], "assess_amount", "agent",
-                 {k: v for k, v in assessment.items() if k != "lines"})
+                 {k: v for k, v in (assessment or {}).items() if k != "lines"})
     return {"assessment": assessment}
 
 
@@ -133,7 +136,7 @@ def fraud_check(state: ClaimState) -> dict:
 def route_claim(state: ClaimState) -> dict:
     """Python: decide who handles the claim next, and record it so the right queue can see it."""
     decision = rules.decide_route(state.get("policy_issues", []), state.get("coverage"),
-                                  state.get("assessment"), state["fraud"])
+                                  state.get("assessment"), state["fraud"], state.get("review_flags", []))
     new_state = {**state, **decision}
     status = {"AUTO_APPROVE": "PROCESSING", "ADJUSTER_REVIEW": "PENDING_ADJUSTER",
               "SIU_INVESTIGATION": "PENDING_SIU"}[decision["route"]]
