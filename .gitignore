@@ -8,6 +8,9 @@ evals/results_*.csv
 deploy/terraform/.terraform/
 deploy/terraform/*.tfstate*
 deploy/terraform/.terraform.lock.hcl
-
 data/claims.db
 data/sample_claims/
+data/hard_claims/
+data/hard_eval_labels.csv
+.pytest_cache/
+.venv/

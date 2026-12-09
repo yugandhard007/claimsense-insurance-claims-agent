@@ -1,4 +1,4 @@
-# ClaimSense - Agentic Motor Insurance Claims Processor | Author: Shivank Agrawal
+# ClaimSense - Agentic Motor Insurance Claims Processor
 # Tested with Python 3.12 and the exact versions below.
 openai==3.51.0
 langgraph==1.2.22
