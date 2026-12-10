@@ -5,6 +5,10 @@ PDFs, checks the policy, decides coverage by citing policy clauses, calculates t
 scores fraud risk, and then either auto-approves small clean claims or pauses for a human adjuster
 or the Special Investigation Unit (SIU).
 
+**Demo** (real offline evaluation runs, original rules vs fixed rules, about 36 s): [full video with captions](assets/demo.mp4)
+
+![Demo](assets/demo.gif)
+
 This repository adds an **adversarial evaluation layer** to that agent. It includes 41 hand-labelled
 edge-case claims, an offline harness that isolates the deterministic rules from the LLM, and LLM
 fault injection. Those tests found **9 claims the original rules got wrong**: overpaid amounts,
